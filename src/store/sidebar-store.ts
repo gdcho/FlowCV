@@ -28,7 +28,7 @@ interface SidebarState {
   reset: () => void
 }
 
-export const useSidebarStore = create<SidebarState>()((set, get) => ({
+export const useSidebarStore = create<SidebarState>()((set) => ({
   isOpen: false,
   status: 'idle',
   blocks: [],

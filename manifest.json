@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "FlowCV: AI Resume Tailoring & ATS Scorer",
-  "version": "1.0.0",
-  "description": "AI-powered ATS scoring and resume tailoring for Overleaf, powered by Claude.",
-  "permissions": ["storage", "activeTab", "scripting", "tabs"],
+  "version": "1.1.0",
+  "description": "AI-powered ATS scoring and resume tailoring for Overleaf, using job posts from LinkedIn and Indeed. Powered by Claude.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs"
+  ],
   "host_permissions": [
     "https://www.overleaf.com/*",
     "https://www.linkedin.com/*",
+    "https://*.indeed.com/*",
     "https://api.anthropic.com/*"
   ],
   "background": {
@@ -15,22 +21,35 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.overleaf.com/project/*"],
-      "js": ["src/content/overleaf/index.ts"],
+      "matches": [
+        "https://www.overleaf.com/project/*"
+      ],
+      "js": [
+        "src/content/overleaf/index.ts"
+      ],
       "run_at": "document_idle",
       "world": "ISOLATED"
     },
     {
-      "matches": ["https://www.linkedin.com/*"],
-      "js": ["src/content/scraper/index.ts"],
+      "matches": [
+        "https://www.linkedin.com/*",
+        "https://*.indeed.com/*"
+      ],
+      "js": [
+        "src/content/scraper/index.ts"
+      ],
       "run_at": "document_idle",
       "world": "ISOLATED"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/injected/bridge.ts"],
-      "matches": ["https://www.overleaf.com/*"]
+      "resources": [
+        "src/injected/bridge.ts"
+      ],
+      "matches": [
+        "https://www.overleaf.com/*"
+      ]
     }
   ],
   "action": {

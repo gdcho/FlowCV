@@ -7,13 +7,17 @@
 
 import { Readability } from "@mozilla/readability";
 import { extractLinkedInJD, looksLikeFeed } from "./linkedin";
+import { extractIndeedJD } from "./indeed";
 import { extractKeywords } from "./keywords";
 import { cleanJDText, parseSections } from "./utils";
 import type { JobContext } from "@/types/job";
 
-function detectPlatform(): "linkedin" | null {
+type Platform = "linkedin" | "indeed";
+
+function detectPlatform(): Platform | null {
   const { hostname } = window.location;
   if (hostname.includes("linkedin.com")) return "linkedin";
+  if (hostname === "indeed.com" || hostname.endsWith(".indeed.com")) return "indeed";
   return null;
 }
 
@@ -47,14 +51,15 @@ function extractWithReadability(): JobContext | null {
     const docClone = document.cloneNode(true) as Document;
     const reader = new Readability(docClone);
     const article = reader.parse();
-    if (!article || article.textContent.length < 100) return null;
-    const cleaned = cleanJDText(article.textContent);
+    const articleText = article?.textContent ?? "";
+    if (articleText.length < 100) return null;
+    const cleaned = cleanJDText(articleText);
     // Reject if Readability also captured feed content
     if (looksLikeFeed(cleaned)) return null;
     const { summary, qualifications, responsibilities, seniority } = parseSections(cleaned);
     return {
       fullText: cleaned,
-      title: article.title || document.title,
+      title: article?.title || document.title,
       company: null,
       url: window.location.href,
       keywords: extractKeywords(cleaned),
@@ -69,13 +74,24 @@ function extractWithReadability(): JobContext | null {
   }
 }
 
-async function extractOnce(platform: "linkedin"): Promise<JobContext | null> {
+/** Indeed renders the description into #jobDescriptionText, sometimes after load. */
+async function waitForIndeedDescription(timeout = 5000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const el = document.querySelector<HTMLElement>("#jobDescriptionText, .jobsearch-jobDescriptionText");
+    if (el && (el.innerText?.trim().length ?? 0) > 100) return;
+    await new Promise<void>((r) => setTimeout(r, 250));
+  }
+}
+
+async function extractOnce(platform: Platform): Promise<JobContext | null> {
   // Wait for the detail panel to be rendered before attempting extraction.
   // This handles SPA navigation where the URL updates before the DOM does.
-  await waitForDetailPanel();
+  if (platform === "indeed") await waitForIndeedDescription();
+  else await waitForDetailPanel();
 
   try {
-    const jd = extractLinkedInJD();
+    const jd = platform === "indeed" ? extractIndeedJD() : extractLinkedInJD();
     if (jd) {
       const cleaned = cleanJDText(jd.fullText);
       const { summary, qualifications, responsibilities, seniority } = parseSections(cleaned);
@@ -102,6 +118,10 @@ async function extractOnce(platform: "linkedin"): Promise<JobContext | null> {
 
 function isJobPosting(): boolean {
   const { href } = window.location;
+  if (platform === "indeed") {
+    // A single posting (/viewjob?jk=) or a search page with one selected (vjk=).
+    return href.includes("/viewjob") || href.includes("jk=");
+  }
   return href.includes("currentJobId=") || href.includes("/jobs/view/");
 }
 
@@ -114,7 +134,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     sendResponse({
       success: false,
       error:
-        "Open a specific LinkedIn job posting first - the URL should contain currentJobId",
+        platform === "indeed"
+          ? "Open a specific Indeed job posting first"
+          : "Open a specific LinkedIn job posting first - the URL should contain currentJobId",
     });
     return false;
   }

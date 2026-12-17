@@ -260,3 +260,7 @@ window.postMessage(
   "*",
 );
 console.log("[FlowCV] Bridge ready (Monaco + CodeMirror 6 supported)");
+
+// Makes this file a module so the `declare global` block above type-checks.
+// esbuild's IIFE output (see vite.config.ts) drops the empty export.
+export {};

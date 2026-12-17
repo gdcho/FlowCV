@@ -127,16 +127,18 @@ chrome.runtime.onConnect.addListener((port) => {
 
         const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         const response = await client.messages.create({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 1024,
+          model: "claude-haiku-5-5",
+          // Room for adaptive thinking (on by default on current models) plus the JSON score.
+          max_tokens: 4096,
           system: buildATSSystemPrompt(),
           messages: [
             { role: "user", content: buildATSUserPrompt(resumeText, jd) },
           ],
         });
 
-        const text =
-          response.content[0].type === "text" ? response.content[0].text : "";
+        // Current models may put a thinking block first, so find the text block.
+        const textBlock = response.content.find((b) => b.type === "text");
+        const text = textBlock && textBlock.type === "text" ? textBlock.text : "";
 
         // Extract JSON - Claude may wrap in a code fence despite instructions
         const jsonMatch = text.match(/\{[\s\S]*\}/);

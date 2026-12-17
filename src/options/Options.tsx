@@ -11,15 +11,23 @@ interface Settings {
 
 const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
-  model: "claude-sonnet-4-6",
+  model: "claude-sonnet-5-5",
   maxTokens: 4096,
 };
 
 const MODELS = [
-  { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6 (Recommended)" },
-  { id: "claude-opus-4-6", label: "Claude Opus 4.6 (Highest quality)" },
-  { id: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5 (Fastest)" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (Recommended)" },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (Highest quality)" },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 (Fastest)" },
 ];
+
+/** Older builds saved previous-generation model ids; show their current successor. */
+const LEGACY_MODELS: Record<string, string> = {
+  "claude-sonnet-4-6": "claude-sonnet-5-5",
+  "claude-opus-4-6": "claude-opus-5-5",
+  "claude-haiku-4-5-20251001": "claude-haiku-5-5",
+};
+const upgradeModelId = (id: string) => LEGACY_MODELS[id] ?? id;
 
 export default function Options() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -34,7 +42,11 @@ export default function Options() {
     chrome.storage.local.get(STORAGE_KEY, (result) => {
       const stored = result[STORAGE_KEY] as Partial<Settings> | undefined;
       if (stored) {
-        setSettings((prev) => ({ ...prev, ...stored }));
+        setSettings((prev) => ({
+          ...prev,
+          ...stored,
+          model: upgradeModelId(stored.model ?? prev.model),
+        }));
       }
     });
   }, []);
@@ -66,7 +78,7 @@ export default function Options() {
         },
         body: JSON.stringify({
           model: settings.model,
-          max_tokens: 16,
+          max_tokens: 64,
           messages: [{ role: "user", content: 'Say "ok".' }],
         }),
       });

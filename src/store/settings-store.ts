@@ -15,7 +15,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       apiKey: "",
-      model: "claude-sonnet-4-6",
+      model: "claude-sonnet-5-5",
       maxTokens: 4096,
       setApiKey: (apiKey) => set({ apiKey }),
       setModel: (model) => set({ model }),

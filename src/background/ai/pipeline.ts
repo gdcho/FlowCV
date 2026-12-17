@@ -30,7 +30,7 @@ export async function* runAIPipeline(
     blocks,
     jd,
     apiKey,
-    model = "claude-sonnet-4-6",
+    model = "claude-sonnet-5-5",
     maxTokens = 4096,
     atsResult,
   } = input;

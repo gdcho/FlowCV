@@ -1,0 +1,95 @@
+# Publishes this extension to the Chrome Web Store when a version tag is pushed.
+#
+# Release:  bump "version" in the manifest, commit, then
+#           git tag v1.2.3 && git push origin v1.2.3
+# The tag must match the manifest version or the job stops before uploading.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CWS_EXTENSION_ID   this extension's ID from the developer dashboard
+#   CWS_PUBLISHER_ID   your Chrome Web Store publisher ID
+#   CWS_CLIENT_ID      Google OAuth client ID with the Chrome Web Store API enabled
+#   CWS_CLIENT_SECRET  that client's secret
+#   CWS_REFRESH_TOKEN  refresh token for the developer account
+# Setup guide: https://github.com/fregante/chrome-webstore-upload-keys
+name: Publish to Chrome Web Store
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish after uploading (unchecked = upload a draft only)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Test
+        run: pnpm exec vitest run
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Zip build output
+        run: cd dist && zip -qr "$GITHUB_WORKSPACE/extension.zip" . -x '.*' -x '*/.*' -x '__MACOSX/*'
+
+      - name: Check tag matches manifest version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(unzip -p extension.zip manifest.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest version $version"
+            exit 1
+          fi
+          echo "Publishing version $version"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zip
+          path: extension.zip
+
+      - name: Upload to Chrome Web Store
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: npx --yes chrome-webstore-upload-cli@4 upload --source extension.zip
+
+      - name: Publish (submit for review)
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: npx --yes chrome-webstore-upload-cli@4 publish

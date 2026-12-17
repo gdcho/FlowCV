@@ -23,6 +23,9 @@ function getPageContext(url: string): PageContext {
       ? "posting"
       : "feed";
   }
+  if (/^https:\/\/([a-z0-9-]+\.)*indeed\.com\//.test(url)) {
+    return url.includes("/viewjob") || url.includes("jk=") ? "posting" : "feed";
+  }
   return "none";
 }
 

@@ -58,7 +58,7 @@ function fixCrxjsQuirks(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     crx({ manifest: manifest as ManifestV3Export }),
@@ -75,8 +75,9 @@ export default defineConfig({
     'process.version': '"v18.0.0"',
   },
   build: {
-    // Sourcemaps for easier debugging in Chrome DevTools
-    sourcemap: true,
-    minify: false,
+    // Readable builds for local debugging (`vite build --mode development`);
+    // minified, map-free builds for the store package.
+    sourcemap: mode === 'development',
+    minify: mode !== 'development',
   },
-})
+}))
